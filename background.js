@@ -17,7 +17,7 @@ OBR.onReady(() => {
         id: `${ID}/popover`,
         url: "/popover.html",
         width: 360,
-        height: 580,
+        height: 640,
         anchorElementId: elementId,
       });
     },
