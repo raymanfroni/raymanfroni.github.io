@@ -110,7 +110,30 @@ OBR.onReady(async () => {
     let modificador = d.modificador || "";
 
     const titulo = el("input", { placeholder: "Nome do item", value: d.titulo || item.name || "" });
-    const imagem = el("input", { placeholder: "Link da imagem (vazio = usa a imagem do token)", value: d.imagem || "" });
+    const imagem = el("input", { placeholder: "Ou cole um link de imagem (vazio = imagem do token)", value: d.imagem || "" });
+    const preview = el("img", { className: "foto" });
+    function atualizaPreview() {
+      if (imagem.value.trim()) { preview.src = imagem.value.trim(); preview.style.display = "block"; }
+      else { preview.removeAttribute("src"); preview.style.display = "none"; }
+    }
+    preview.onerror = () => { preview.style.display = "none"; };
+    imagem.oninput = atualizaPreview;
+    atualizaPreview();
+    const escolher = el("button", {
+      className: "sec", type: "button",
+      onclick: async () => {
+        try {
+          const escolhidas = await OBR.assets.downloadImages(false);
+          if (escolhidas && escolhidas.length > 0) {
+            imagem.value = escolhidas[0].image.url;
+            atualizaPreview();
+          }
+        } catch (e) { console.error(e); }
+      },
+    }, "Escolher imagem do Owlbear");
+    escolher.style.margin = "8px 6px 0 0";
+    const limpar = el("button", { className: "sec", type: "button", onclick: () => { imagem.value = ""; atualizaPreview(); } }, "Remover");
+    limpar.style.margin = "8px 0 0 0";
     const dano = el("input", { placeholder: "Ex.: 1d10", value: d.dano || "" });
     const desc = el("textarea", { placeholder: "Descrição, efeitos, lore...", value: d.descricao || "" });
 
@@ -158,7 +181,7 @@ OBR.onReady(async () => {
 
     app.append(
       el("label", {}, "Nome"), titulo,
-      el("label", {}, "Imagem (link)"), imagem,
+      el("label", {}, "Imagem"), preview, imagem, escolher, limpar,
       el("label", {}, "Dano"), dano,
       el("label", {}, "Raridade"), boxRar,
       el("label", {}, "Modificador"), boxMod,
