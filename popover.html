@@ -7,6 +7,7 @@
 <style>
   body { margin:0; padding:16px; font-family:system-ui,sans-serif; background:#1e2231; color:#eee; }
   h1 { font-size:21px; margin:0 0 10px; }
+  .foto { display:block; max-width:100%; max-height:150px; margin:0 auto 12px; border-radius:8px; object-fit:contain; background:#2b3045; }
   label { display:block; font-size:12px; color:#9aa4bd; margin:10px 0 4px; text-transform:uppercase; letter-spacing:.5px; }
   p { white-space:pre-wrap; line-height:1.45; margin:8px 0 14px; }
   .vazio { color:#9aa; font-style:italic; }
@@ -62,7 +63,14 @@ OBR.onReady(async () => {
     app.replaceChildren();
     const d = item.metadata[KEY] || {};
     const rar = RARIDADES[d.raridade];
-    const temAlgo = d.titulo || d.dano || d.raridade || d.modificador || d.descricao;
+    const temAlgo = d.titulo || d.imagem || d.dano || d.raridade || d.modificador || d.descricao;
+
+    const imgUrl = d.imagem || (item.image && item.image.url) || "";
+    if (imgUrl) {
+      const img = el("img", { src: imgUrl, className: "foto" });
+      img.onerror = () => img.remove();
+      app.append(img);
+    }
 
     const h = el("h1", {}, d.titulo || item.name || "Item");
     if (rar) h.style.color = rar.cor;
@@ -102,6 +110,7 @@ OBR.onReady(async () => {
     let modificador = d.modificador || "";
 
     const titulo = el("input", { placeholder: "Nome do item", value: d.titulo || item.name || "" });
+    const imagem = el("input", { placeholder: "Link da imagem (vazio = usa a imagem do token)", value: d.imagem || "" });
     const dano = el("input", { placeholder: "Ex.: 1d10", value: d.dano || "" });
     const desc = el("textarea", { placeholder: "Descrição, efeitos, lore...", value: d.descricao || "" });
 
@@ -137,7 +146,7 @@ OBR.onReady(async () => {
 
     const salvar = el("button", {
       onclick: async () => {
-        const novo = { titulo: titulo.value, dano: dano.value, raridade, modificador, descricao: desc.value };
+        const novo = { titulo: titulo.value, imagem: imagem.value.trim(), dano: dano.value, raridade, modificador, descricao: desc.value };
         await OBR.scene.items.updateItems([item.id], (items) => {
           for (const it of items) it.metadata[KEY] = novo;
         });
@@ -149,6 +158,7 @@ OBR.onReady(async () => {
 
     app.append(
       el("label", {}, "Nome"), titulo,
+      el("label", {}, "Imagem (link)"), imagem,
       el("label", {}, "Dano"), dano,
       el("label", {}, "Raridade"), boxRar,
       el("label", {}, "Modificador"), boxMod,
