@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Descryção</title>
+<style>
+  body { margin:0; padding:16px; font-family:system-ui,sans-serif; background:#1e2231; color:#eee; }
+  h1 { font-size:21px; margin:0 0 10px; }
+  label { display:block; font-size:12px; color:#9aa4bd; margin:10px 0 4px; text-transform:uppercase; letter-spacing:.5px; }
+  p { white-space:pre-wrap; line-height:1.45; margin:8px 0 14px; }
+  .vazio { color:#9aa; font-style:italic; }
+  .linha { margin:6px 0; }
+  .linha b { color:#9aa4bd; font-weight:600; margin-right:6px; }
+  input, textarea { width:100%; box-sizing:border-box; padding:8px; border-radius:6px; border:1px solid #444; background:#2b3045; color:#eee; font:inherit; }
+  textarea { height:110px; resize:vertical; }
+  button { padding:8px 14px; border:0; border-radius:6px; background:#ffd479; color:#222; font-weight:600; cursor:pointer; margin:12px 6px 0 0; }
+  button.sec { background:#3a405a; color:#eee; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; }
+  button.chip { margin:0; padding:6px 10px; background:#2b3045; color:#eee; border:2px solid #3a405a; font-weight:500; }
+  button.chip.ativo { color:#111; font-weight:700; }
+  .badge { position:relative; display:inline-block; padding:3px 10px; border-radius:999px; font-weight:700; font-size:13px; color:#111; cursor:help; }
+  .badge::after { content:attr(data-tip); position:absolute; left:0; top:130%; width:250px; padding:8px 10px; border-radius:6px; background:#0f1220; border:1px solid #444; color:#eee; font-weight:400; font-size:12.5px; line-height:1.4; opacity:0; pointer-events:none; transition:opacity .15s; z-index:5; }
+  .badge:hover::after, .badge.aberto::after { opacity:1; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script type="module">
+import OBR from "https://cdn.jsdelivr.net/npm/@owlbear-rodeo/sdk@3/+esm";
+
+const KEY = "com.descrycao/data";
+const app = document.getElementById("app");
+
+const RARIDADES = {
+  comum:    { nome: "Comum",    cor: "#9ca3af", desc: "Itens facilmente encontrados em lojas, mercados e embarcações. Não possuem propriedades especiais." },
+  incomum:  { nome: "Incomum",  cor: "#22c55e", desc: "Itens menos disponíveis, com qualidade superior, fabricação especializada ou alguma característica diferenciada." },
+  raro:     { nome: "Raro",     cor: "#3b82f6", desc: "Equipamentos de fabricação limitada, materiais difíceis de obter ou objetos com propriedades extraordinárias." },
+  epico:    { nome: "Épico",    cor: "#a855f7", desc: "Itens extremamente difíceis de encontrar, geralmente associados a grandes artesãos, acontecimentos históricos ou materiais especiais." },
+  lendario: { nome: "Lendário", cor: "#f5b82e", desc: "Objetos únicos ou praticamente únicos, com histórias próprias e propriedades capazes de mudar o rumo de uma batalha." },
+};
+const MODS = ["Destreza", "Força", "Constituição", "Sabedoria", "Vontade", "Carisma"];
+
+function el(tag, props = {}, text) {
+  const e = document.createElement(tag);
+  Object.assign(e, props);
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+OBR.onReady(async () => {
+  const isGM = (await OBR.player.getRole()) === "GM";
+  const selection = await OBR.player.getSelection();
+  if (!selection || selection.length === 0) {
+    app.append(el("p", { className: "vazio" }, "Nenhum token selecionado."));
+    return;
+  }
+  const [item] = await OBR.scene.items.getItems(selection);
+  if (!item) return;
+
+  function showView() {
+    app.replaceChildren();
+    const d = item.metadata[KEY] || {};
+    const rar = RARIDADES[d.raridade];
+    const temAlgo = d.titulo || d.dano || d.raridade || d.modificador || d.descricao;
+
+    const h = el("h1", {}, d.titulo || item.name || "Item");
+    if (rar) h.style.color = rar.cor;
+    app.append(h);
+
+    if (!temAlgo) {
+      app.append(el("p", { className: "vazio" }, "Este token ainda não tem descrição."));
+    } else {
+      if (rar) {
+        const linha = el("div", { className: "linha" });
+        const badge = el("span", { className: "badge", tabIndex: 0 }, rar.nome);
+        badge.style.background = rar.cor;
+        badge.dataset.tip = rar.desc;
+        badge.onclick = () => badge.classList.toggle("aberto"); // toque no celular
+        linha.append(badge);
+        app.append(linha);
+      }
+      if (d.dano) {
+        const l = el("div", { className: "linha" });
+        l.append(el("b", {}, "Dano:"), document.createTextNode(d.dano));
+        app.append(l);
+      }
+      if (d.modificador) {
+        const l = el("div", { className: "linha" });
+        l.append(el("b", {}, "Modificador:"), document.createTextNode(d.modificador));
+        app.append(l);
+      }
+      if (d.descricao) app.append(el("p", {}, d.descricao));
+    }
+    if (isGM) app.append(el("button", { onclick: showEdit }, "Editar"));
+  }
+
+  function showEdit() {
+    app.replaceChildren();
+    const d = item.metadata[KEY] || {};
+    let raridade = d.raridade || "";
+    let modificador = d.modificador || "";
+
+    const titulo = el("input", { placeholder: "Nome do item", value: d.titulo || item.name || "" });
+    const dano = el("input", { placeholder: "Ex.: 1d10", value: d.dano || "" });
+    const desc = el("textarea", { placeholder: "Descrição, efeitos, lore...", value: d.descricao || "" });
+
+    function chips(opcoes, atual, aoMudar, cores) {
+      const box = el("div", { className: "chips" });
+      const botoes = [];
+      function pinta() {
+        botoes.forEach(({ b, valor, cor }) => {
+          const ativo = atual() === valor;
+          b.classList.toggle("ativo", ativo);
+          b.style.background = ativo ? cor : "";
+          b.style.borderColor = cor;
+        });
+      }
+      opcoes.forEach(({ valor, rotulo, cor, dica }) => {
+        const b = el("button", { className: "chip", type: "button", title: dica || "" }, rotulo);
+        b.onclick = () => { aoMudar(atual() === valor ? "" : valor); pinta(); };
+        botoes.push({ b, valor, cor });
+        box.append(b);
+      });
+      pinta();
+      return box;
+    }
+
+    const boxRar = chips(
+      Object.entries(RARIDADES).map(([k, r]) => ({ valor: k, rotulo: r.nome, cor: r.cor, dica: r.desc })),
+      () => raridade, (v) => (raridade = v)
+    );
+    const boxMod = chips(
+      MODS.map((m) => ({ valor: m, rotulo: m, cor: "#ffd479" })),
+      () => modificador, (v) => (modificador = v)
+    );
+
+    const salvar = el("button", {
+      onclick: async () => {
+        const novo = { titulo: titulo.value, dano: dano.value, raridade, modificador, descricao: desc.value };
+        await OBR.scene.items.updateItems([item.id], (items) => {
+          for (const it of items) it.metadata[KEY] = novo;
+        });
+        item.metadata[KEY] = novo;
+        showView();
+      },
+    }, "Salvar");
+    const cancelar = el("button", { className: "sec", onclick: showView }, "Cancelar");
+
+    app.append(
+      el("label", {}, "Nome"), titulo,
+      el("label", {}, "Dano"), dano,
+      el("label", {}, "Raridade"), boxRar,
+      el("label", {}, "Modificador"), boxMod,
+      el("label", {}, "Descrição"), desc,
+      salvar, cancelar
+    );
+  }
+
+  showView();
+});
+</script>
+</body>
+</html>
